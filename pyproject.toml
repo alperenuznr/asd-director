@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "asd-director"
+version = "0.1.0"
+description = "Active speaker detection based automatic camera selection for multi-camera videocasts"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+  "numpy>=1.24",
+  "scipy>=1.10",
+  "opencv-python>=4.8",
+  "torch>=2.1",
+  "python_speech_features>=0.6",
+  "pyyaml>=6.0",
+  "opentimelineio>=0.17",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+
+[project.scripts]
+asd-director = "asd_director.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["asd_director*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

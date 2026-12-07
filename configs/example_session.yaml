@@ -1,0 +1,53 @@
+# Example: two-person videocast, three cameras (two close-ups + one wide), optional lavalier mics.
+# Paths are relative to this file. Copy it next to your footage and edit.
+name: videocast_ep01
+fps: 25                     # analysis rate; the ASD models were trained on 25 fps
+
+people: [HOST, GUEST]
+
+audio:
+  master: audio/program_mix.wav     # any file with the full conversation (a camera file also works)
+  mics:                             # optional: one channel per person -> fused with the visual score
+    HOST: audio/mic_host.wav
+    GUEST: audio/mic_guest.wav
+
+cameras:
+  - id: CAM_HOST
+    file: video/A001_host.mp4
+    shot: closeup
+    offset: auto            # seconds; master_time = camera_time + offset ("auto" = audio sync)
+    people: [HOST]
+  - id: CAM_GUEST
+    file: video/B001_guest.mp4
+    shot: closeup
+    offset: auto
+    people: [GUEST]
+  - id: WIDE
+    file: video/C001_wide.mp4
+    shot: wide
+    offset: auto
+    people:                 # left-to-right; optional x = horizontal region of the frame (0-1)
+      - {id: HOST,  x: [0.0, 0.5]}
+      - {id: GUEST, x: [0.5, 1.0]}
+
+director:
+  method: rules             # rules | viterbi
+  min_shot_sec: 2.0         # never cut faster than this
+  min_turn_sec: 0.8         # speech shorter than this ("hı hı") does not trigger a cut
+  overlap_to_wide: true     # two people talking at once -> wide shot
+  silence_to_wide_sec: 4.0  # long silence -> wide shot
+  lead_sec: 0.0             # cut this much before the new speaker starts
+  max_closeup_sec: null     # e.g. 20 -> a 3 s wide cutaway inside long monologues
+
+analysis:
+  face_detector: yunet      # yunet | haar
+  height: 540               # frames are analysed at this height
+  asd_model: lr_asd         # lr_asd | light_asd
+  asd_variant: talkset      # talkset | ava (training data of the checkpoint)
+  fast: true                # 3 temporal windows (fast) instead of 11 (slightly more accurate)
+  chunk_sec: 120
+  visual_weight: 0.6        # with mics: final = 0.6 * face score + 0.4 * mic activity
+
+evaluation:                 # optional: compare with the editor's cut
+  reference_timeline: reference/editor_cut.edl   # .edl | .otio | .csv (start,end,camera)
+  reference_speech: null                         # csv: person,start,end

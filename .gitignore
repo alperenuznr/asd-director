@@ -1,0 +1,11 @@
+__pycache__/
+*.egg-info/
+.venv/
+.pytest_cache/
+output/
+*/output/
+work/
+*.mp4
+*.mov
+*.wav
+!weights/*
