@@ -20,7 +20,7 @@ Requires Python 3.10+ and `ffmpeg` on the PATH (`brew install ffmpeg` on macOS).
 ```bash
 git clone <this repo> && cd asd-director
 python -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
+pip install -e ".[dev,app]"
 pytest -q            # 14 tests, ~5 s
 ```
 
@@ -40,6 +40,16 @@ asd-director direct path/to/session.yaml --out path/to/output --method viterbi
 # 4. compare with the editor's own cut (EDL exported from Resolve) and/or speech labels
 asd-director eval path/to/session.yaml --out path/to/output --ref editor_cut.edl --speech speech.csv
 ```
+
+### Demo interface
+
+```bash
+asd-director app path/to/session.yaml      # opens in the browser
+```
+
+Analyse a session, watch the director view and the automatic edit, and move the director
+sliders (minimum shot length, backchannel filter, rules vs. Viterbi) to re-cut instantly.
+The timeline compares the automatic cut with the editor's cut when a reference EDL is given.
 
 No studio footage at hand? `asd-director synth wide_two_people.mp4 --out demo/` builds a
 3-camera session (left half, right half, wide; with different start times) from one video.

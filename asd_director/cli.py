@@ -83,6 +83,17 @@ def _cmd_synth(a):
     print(f"[asd-director] synthetic session config -> {p}")
 
 
+def _cmd_app(a):
+    import subprocess
+    app = Path(__file__).with_name("app.py")
+    cmd = [sys.executable, "-m", "streamlit", "run", str(app), "--server.headless", "false", "--"]
+    if a.config:
+        cmd += ["--config", str(Path(a.config).resolve())]
+    if a.out:
+        cmd += ["--out", str(Path(a.out).resolve())]
+    raise SystemExit(subprocess.call(cmd))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="asd-director",
                                  description="Active speaker detection based automatic multi-camera editing")
@@ -122,6 +133,11 @@ def main(argv=None):
     y.add_argument("video")
     y.add_argument("--out", required=True)
     y.set_defaults(func=_cmd_synth)
+
+    g = sub.add_parser("app", help="open the local demo interface in the browser")
+    g.add_argument("config", nargs="?")
+    g.add_argument("--out")
+    g.set_defaults(func=_cmd_app)
 
     args = ap.parse_args(argv)
     args.func(args)

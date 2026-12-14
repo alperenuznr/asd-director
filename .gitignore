@@ -9,3 +9,8 @@ work/
 *.mov
 *.wav
 !weights/*
+
+# LaTeX build files
+*.aux
+*.log
+*.out
