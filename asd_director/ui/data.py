@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import subprocess
 import threading
 import time
 from dataclasses import asdict, replace
@@ -68,8 +69,19 @@ class SessionData:
 
     def camera_info(self, cam_id: str) -> dict:
         if cam_id not in self._probe:
-            info = probe(self.cfg.path(self.cfg.camera(cam_id).file))
-            self._probe[cam_id] = {"width": info.width, "height": info.height, "duration": info.duration}
+            path = self.cfg.path(self.cfg.camera(cam_id).file)
+            try:
+                info = probe(path)
+                self._probe[cam_id] = {"width": info.width, "height": info.height, "duration": info.duration}
+            except (OSError, subprocess.CalledProcessError, ValueError):
+                # no ffprobe on this machine (the desk itself does not need ffmpeg): ask OpenCV instead
+                import cv2
+                cap = cv2.VideoCapture(str(path))
+                fps = cap.get(cv2.CAP_PROP_FPS) or self.cfg.fps
+                self._probe[cam_id] = {"width": int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)),
+                                       "height": int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)),
+                                       "duration": float(cap.get(cv2.CAP_PROP_FRAME_COUNT) / fps) if fps else 0.0}
+                cap.release()
         return self._probe[cam_id]
 
     def n_frames(self) -> int:

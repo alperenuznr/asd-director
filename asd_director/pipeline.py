@@ -127,15 +127,22 @@ class Session:
             self.log(f"{cam.id}: faces detected and tracked in {time.time() - t0:.1f} s")
         return chunks, info, (w, h)
 
+    def audio_signature(self) -> str:
+        """Identifies the master audio the ASD scores were computed with (a new mix invalidates them)."""
+        p = self.cfg.path(self.cfg.master_audio)
+        st = p.stat() if p.exists() else None
+        return f"{self.cfg.master_audio}:{st.st_size if st else 0}:{int(st.st_mtime) if st else 0}"
+
     def analyse_camera(self, cam, master: np.ndarray, n_master: int, scorer: ASDScorer, detector,
                        detect_every: int = 1) -> List[dict]:
         cfg, fps = self.cfg, self.cfg.fps
         if not cam.asd:
             return []
         cache = self.work / f"tracks_{cam.id}.pkl"
+        audio = self.audio_signature()
         if cache.exists():
             data = pickle.loads(cache.read_bytes())
-            if data.get("version") == CACHE_VERSION and data.get("scorer") == scorer.name:
+            if data.get("version") == CACHE_VERSION and data.get("scorer") == scorer.name and data.get("audio") == audio:
                 return data["tracks"]
         chunks, info, (w, h) = self.detect_faces(cam, detector, detect_every)
         path = cfg.path(cam.file)
@@ -175,7 +182,7 @@ class Session:
                     "person": t.person,
                 })
         self.log(f"{cam.id}: {len(out)} face tracks assigned in {time.time() - t0:.1f} s")
-        cache.write_bytes(pickle.dumps({"version": CACHE_VERSION, "scorer": scorer.name, "tracks": out}))
+        cache.write_bytes(pickle.dumps({"version": CACHE_VERSION, "scorer": scorer.name, "audio": audio, "tracks": out}))
         return out
 
 

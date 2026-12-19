@@ -7,6 +7,10 @@ at every frame and produces an edit that DaVinci Resolve (or any NLE) can import
 > Course project for *Introduction to Deep Learning* (ESOGÜ, Fall 2026–27).
 > Group: Alperan Uzuner, Emir Kayır (see `GROUP.txt`).
 
+![The ASD-Director desk on AMI meeting IS1009b](docs/img/desk.jpg)
+*The desk: program view with the on-air tally, every camera with face boxes and speaking probability,
+the automatic cut against the reference cut, and the director settings (AMI Meeting Corpus, CC BY 4.0).*
+
 ```
 cameras + audio ─► 1 sync (GCC-PHAT) ─► 2 face detection (YuNet) + tracking (IoU)
                 ─► 3 ASD per face track (LR-ASD / Light-ASD) ─► 4 track → person mapping
@@ -48,6 +52,21 @@ an unanalysed session shows the analysis steps live. In a session:
 
 Keys: `space` play/pause · `←/→` 1 s · `shift+←/→` 1 frame · `M` multiview · `1-4` panels.
 
+## Results
+
+Three AMI meetings (IS1009b, IS1008c, ES2004c; 33 min, four close-ups, a room view and a headset per
+person), no training on AMI. Full tables in [`docs/results.md`](docs/results.md), the report in
+[`docs/report/ASD-Director_report.pdf`](docs/report/ASD-Director_report.pdf) and the slides in
+[`docs/presentation/`](docs/presentation/).
+
+| | Faces (LR-ASD) | Headsets | Faces + headsets |
+|---|---:|---:|---:|
+| Speaker detection, mean AP | 79.1 % | 80.6 % | **87.5 %** |
+| Cut agreement with the reference (rules) | 80.8 % | 85.3 % | **90.3 %** |
+| Cuts per minute (reference 2.5) | 3.8 | 3.4 | 2.9 |
+
+Following the loudest microphone in every frame, without editing rules, gives 61 cuts per minute.
+
 ## Data: AMI Meeting Corpus
 
 The evaluation uses the AMI Meeting Corpus (CC BY 4.0): four-person meetings recorded with one
@@ -59,8 +78,13 @@ timeline, with manual word timings (who speaks when).
 # and the manual annotations ami_public_manual_1.6.2.zip
 python tools/ami_prepare.py --meeting IS1009b --signals amicorpus/ --annotations ami_manual/ \
     --duration 780 --out sessions/IS1009b --room-views '{"C": ["D","B","A","C"]}'
-asd-director run sessions/IS1009b/session.yaml --out sessions/IS1009b/out
-python tools/ami_experiments.py sessions/        # ASD AP, directors vs the reference cut, sweeps
+python tools/ami_prepare.py --meeting IS1008c --signals amicorpus/ --annotations ami_manual/ \
+    --duration 580 --out sessions/IS1008c --room-views '{"C": ["D","B","A","C"]}'
+python tools/ami_prepare.py --meeting ES2004c --signals amicorpus/ --annotations ami_manual/ \
+    --duration 600 --out sessions/ES2004c --room-views '{"Corner": ["A","B","C","D"]}'
+for m in IS1009b IS1008c ES2004c; do asd-director run sessions/$m/session.yaml --out sessions/$m/out; done
+python tools/ami_experiments.py sessions/       # both ASD networks, directors vs the reference cut, sweeps
+python docs/report/make_report.py               # the PDF report and docs/results.md from results/ami_results.json
 ```
 
 ## Command line
@@ -104,11 +128,13 @@ microphones and the director settings; see `configs/example_session.yaml`.
 | Export | `export.py` | EDL, OTIO, CSV, JSON |
 | Evaluation | `evaluate.py` | Frame agreement with the editor, cut precision/recall/F1 (±0.5 s), cuts/min, shot lengths, ASD AP/F1 |
 
-## Speed (CPU, 2 cores, fast mode)
+## Speed (CPU, 2 cores, no GPU)
 
-About real time per camera: 20 s of 1280×720 video per camera is analysed in ~20 s
-(face detection ~18 ms/frame at 540p, ASD ~9 ms per face-frame). Use `--detect-every 2` or
-`analysis.height: 360` to go faster; Apple Silicon (MPS) and CUDA GPUs are much faster.
+Face tracking takes about 5 ms per frame at 288p, LR-ASD about 13 ms per face-frame and Light-ASD about
+25 ms (`python tools/bench_asd.py`). A 13-minute AMI meeting with four close-ups is analysed in about
+20 minutes; after that every director setting re-cuts the whole meeting in about 0.1 s. Apple Silicon
+(MPS) and CUDA GPUs are used automatically and are much faster. `--detect-every 2` or a lower
+`analysis.height` trade accuracy for speed.
 
 ## Credits and licences
 
