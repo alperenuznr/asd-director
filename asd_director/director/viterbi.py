@@ -2,8 +2,8 @@
 
 Each camera earns a per-frame utility from the speaking probabilities of the people it shows;
 switching cameras costs ``switch_cost_sec * fps`` utility units, i.e. a cut is only made when
-the new camera is better for long enough. This is the learnable baseline for the thesis
-(utilities and penalty can later be fitted to editor decisions).
+the new camera is better for long enough. The utilities and the penalty could later be fitted
+to editor decisions.
 """
 from __future__ import annotations
 

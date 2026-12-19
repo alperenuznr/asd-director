@@ -1,7 +1,6 @@
 Introduction to Deep Learning - Course Project
-Project: ASD-Director - Active speaker detection based automatic camera selection for multi-camera videocasts
+Project: ASD-Director - Active speaker detection based automatic camera selection for multi-camera recordings
 
 Group members (Name Surname - Student No):
 Alperan Uzuner - 152120191014
-<Name Surname> - <Student No>
-<Name Surname> - <Student No>
+Emir Kayır - 152120211083

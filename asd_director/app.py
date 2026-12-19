@@ -61,7 +61,7 @@ def main():
     st.set_page_config(page_title="ASD-Director", layout="wide")
     args = _args()
     st.title("ASD-Director")
-    st.caption("Active speaker detection based automatic camera selection for multi-camera videocasts")
+    st.caption("Active speaker detection based automatic camera selection for multi-camera recordings")
 
     with st.sidebar:
         cfg_path = st.text_input("Session config (.yaml)", value=args.config)

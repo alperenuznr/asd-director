@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "asd-director"
 version = "0.1.0"
-description = "Active speaker detection based automatic camera selection for multi-camera videocasts"
+description = "Active speaker detection based automatic camera selection for multi-camera recordings"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }

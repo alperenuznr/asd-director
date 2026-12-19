@@ -1,11 +1,11 @@
 # ASD-Director
 
-Automatic camera selection for multi-camera videocasts and interviews, driven by **audio-visual
+Automatic camera selection for multi-camera videocasts, interviews and meetings, driven by **audio-visual
 active speaker detection (ASD)**. Given the camera files of a session, it finds who is speaking
 at every frame and produces an edit that DaVinci Resolve (or any NLE) can import.
 
-> Course project for *Introduction to Deep Learning* (ESOGÜ, Fall 2026–27), planned to continue
-> as a graduation thesis. Research notes and roadmap live in the project document.
+> Course project for *Introduction to Deep Learning* (ESOGÜ, Fall 2026–27).
+> Group: Alperan Uzuner, Emir Kayır (see `GROUP.txt`).
 
 ```
 cameras + audio ─► 1 sync (GCC-PHAT) ─► 2 face detection (YuNet) + tracking (IoU)
