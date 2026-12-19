@@ -33,7 +33,7 @@ cameras:
 director:
   method: rules             # rules | viterbi
   min_shot_sec: 2.0         # never cut faster than this
-  min_turn_sec: 0.8         # speech shorter than this ("hı hı") does not trigger a cut
+  min_turn_sec: 0.8         # speech shorter than this ("mm-hm") does not trigger a cut
   overlap_to_wide: true     # two people talking at once -> wide shot
   silence_to_wide_sec: 4.0  # long silence -> wide shot
   lead_sec: 0.0             # cut this much before the new speaker starts

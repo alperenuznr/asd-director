@@ -83,15 +83,9 @@ def _cmd_synth(a):
     print(f"[asd-director] synthetic session config -> {p}")
 
 
-def _cmd_app(a):
-    import subprocess
-    app = Path(__file__).with_name("app.py")
-    cmd = [sys.executable, "-m", "streamlit", "run", str(app), "--server.headless", "false", "--"]
-    if a.config:
-        cmd += ["--config", str(Path(a.config).resolve())]
-    if a.out:
-        cmd += ["--out", str(Path(a.out).resolve())]
-    raise SystemExit(subprocess.call(cmd))
+def _cmd_ui(a):
+    from .ui.server import serve
+    serve(a.sessions, host=a.host, port=a.port, open_browser=not a.no_browser)
 
 
 def main(argv=None):
@@ -134,10 +128,12 @@ def main(argv=None):
     y.add_argument("--out", required=True)
     y.set_defaults(func=_cmd_synth)
 
-    g = sub.add_parser("app", help="open the local demo interface in the browser")
-    g.add_argument("config", nargs="?")
-    g.add_argument("--out")
-    g.set_defaults(func=_cmd_app)
+    g = sub.add_parser("ui", aliases=["app"], help="open the desk interface (local web app) in the browser")
+    g.add_argument("--sessions", default="sessions", help="folder with one sub-folder (session.yaml) per session")
+    g.add_argument("--host", default="127.0.0.1")
+    g.add_argument("--port", type=int, default=8765)
+    g.add_argument("--no-browser", action="store_true")
+    g.set_defaults(func=_cmd_ui)
 
     args = ap.parse_args(argv)
     args.func(args)

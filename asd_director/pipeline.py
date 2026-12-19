@@ -14,6 +14,7 @@ from .config import SessionConfig
 from .director import direct, labels_to_shots
 from .export import write_edl, write_json, write_otio, write_shots_csv
 from .faces import crop_face, make_detector, smooth_boxes, track_faces
+from .faces.tracker import Track
 from .mapping import assign_tracks
 from .media import extract_audio, iter_frames, probe, read_wav, scaled_size
 from .sync import estimate_offset
@@ -88,35 +89,67 @@ class Session:
         return mic_activity(levels)
 
     # ------------------------------------------------------------------ per-camera analysis
+    def detect_faces(self, cam, detector, detect_every: int = 1) -> tuple:
+        """Face detection, tracking and person assignment per chunk of one camera.
+
+        Does not depend on the ASD model, so it is cached on its own (``faces_<cam>.pkl``): several
+        ASD models can then be compared on exactly the same face tracks.
+        """
+        cfg, fps = self.cfg, self.cfg.fps
+        path = cfg.path(cam.file)
+        info = probe(path)
+        w, h = scaled_size(info.width, info.height, cfg.analysis_height)
+        chunk = cfg.chunk_sec
+        fcache = self.work / f"faces_{cam.id}.pkl"
+        key = (cfg.analysis_height, detect_every, detector.name, tuple(cam.person_ids), chunk)
+        cached = {}
+        if fcache.exists():
+            data = pickle.loads(fcache.read_bytes())
+            if data.get("key") == key:
+                cached = data["chunks"]
+        chunks, changed, start, t0 = {}, False, 0.0, time.time()
+        while start < info.duration - 0.2:
+            dur = min(chunk, info.duration - start)
+            ck = round(start, 3)
+            if ck in cached:
+                chunks[ck] = cached[ck]
+            else:
+                dets = []
+                for i, frame in enumerate(iter_frames(path, fps, cfg.analysis_height, start, dur, info)):
+                    dets.append(detector.detect(frame) if i % detect_every == 0 else np.zeros((0, 5), np.float32))
+                tracks = track_faces(dets, max_gap=max(10, 2 * detect_every))
+                chunks[ck] = [{"frames": t.frames, "boxes": t.boxes, "person": t.person}
+                              for t in assign_tracks(tracks, cam, w)]
+                changed = True
+            start += chunk
+        if changed:
+            fcache.write_bytes(pickle.dumps({"key": key, "chunks": chunks}))
+            self.log(f"{cam.id}: faces detected and tracked in {time.time() - t0:.1f} s")
+        return chunks, info, (w, h)
+
     def analyse_camera(self, cam, master: np.ndarray, n_master: int, scorer: ASDScorer, detector,
                        detect_every: int = 1) -> List[dict]:
         cfg, fps = self.cfg, self.cfg.fps
+        if not cam.asd:
+            return []
         cache = self.work / f"tracks_{cam.id}.pkl"
         if cache.exists():
             data = pickle.loads(cache.read_bytes())
             if data.get("version") == CACHE_VERSION and data.get("scorer") == scorer.name:
                 return data["tracks"]
+        chunks, info, (w, h) = self.detect_faces(cam, detector, detect_every)
         path = cfg.path(cam.file)
-        info = probe(path)
-        w, h = scaled_size(info.width, info.height, cfg.analysis_height)
         shift = int(round(self.offsets[cam.id] * fps))
         out: List[dict] = []
         t0 = time.time()
-        chunk = cfg.chunk_sec
-        start = 0.0
-        while start < info.duration - 0.2:
-            dur = min(chunk, info.duration - start)
-            base = int(round(start * fps))
-            # pass 1: detection
-            dets = []
-            for i, frame in enumerate(iter_frames(path, fps, cfg.analysis_height, start, dur, info)):
-                dets.append(detector.detect(frame) if i % detect_every == 0 else np.zeros((0, 5), np.float32))
-            tracks = track_faces(dets, max_gap=max(10, 2 * detect_every))
-            assigned = assign_tracks(tracks, cam, w)
+        for ck in sorted(chunks):
+            assigned = [Track(frames=np.asarray(t["frames"]), boxes=np.asarray(t["boxes"]), person=t["person"])
+                        for t in chunks[ck]]
             if not assigned:
-                start += chunk
                 continue
-            # pass 2: crops for assigned tracks only
+            start, base = float(ck), int(round(float(ck) * fps))
+            dur = min(cfg.chunk_sec, info.duration - start)
+            # crops in the ASD training geometry for the assigned tracks only
             smoothed = [smooth_boxes(t.boxes) for t in assigned]
             crops = [np.zeros((len(t), 112, 112), np.uint8) for t in assigned]
             by_frame: Dict[int, list] = {}
@@ -141,7 +174,6 @@ class Session:
                     "scores": t.scores.astype(np.float32),
                     "person": t.person,
                 })
-            start += chunk
         self.log(f"{cam.id}: {len(out)} face tracks assigned in {time.time() - t0:.1f} s")
         cache.write_bytes(pickle.dumps({"version": CACHE_VERSION, "scorer": scorer.name, "tracks": out}))
         return out

@@ -21,13 +21,16 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=7"]
-app = ["streamlit>=1.45", "pandas>=2.0", "altair>=5"]
+ui = ["fastapi>=0.110", "uvicorn>=0.29"]
 
 [project.scripts]
 asd-director = "asd_director.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["asd_director*"]
+
+[tool.setuptools.package-data]
+asd_director = ["ui/static/*", "ui/static/fonts/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

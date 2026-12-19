@@ -23,6 +23,7 @@ class CameraConfig:
     shot: str = "closeup"            # closeup | wide | two-shot
     offset: Any = "auto"             # seconds (master_time = camera_time + offset) or "auto"
     reel: Optional[str] = None       # reel / clip name used in EDL export and reference matching
+    asd: bool = True                 # run face analysis on this camera (off for views with tiny / profile faces)
 
     @property
     def person_ids(self) -> list[str]:
@@ -35,7 +36,7 @@ class DirectorConfig:
     on_threshold: float = 0.6        # hysteresis: start of speech
     off_threshold: float = 0.4       # hysteresis: end of speech
     smooth_sec: float = 0.24         # moving-average window on speaking probabilities
-    min_turn_sec: float = 0.8        # shorter speech bursts (backchannels like "hı hı") do not trigger a cut
+    min_turn_sec: float = 0.8        # shorter speech bursts (backchannels like "mm-hm") do not trigger a cut
     min_shot_sec: float = 2.0        # no shot shorter than this
     overlap_to_wide: bool = True     # two or more simultaneous speakers -> wide shot
     silence_to_wide_sec: Optional[float] = 4.0  # long silence -> wide shot (None = hold)
@@ -94,6 +95,7 @@ def load_config(path: str | Path) -> SessionConfig:
         cams.append(CameraConfig(
             id=str(c["id"]), file=str(c["file"]), people=[_person(p) for p in c.get("people", [])],
             shot=str(c.get("shot", "closeup")), offset=c.get("offset", "auto"), reel=c.get("reel"),
+            asd=bool(c.get("asd", True)),
         ))
     people = raw.get("people") or sorted({p.id for c in cams for p in c.people})
     d = DirectorConfig(**(raw.get("director", {}) or {}))

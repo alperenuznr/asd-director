@@ -102,9 +102,10 @@ class ASDScorer:
             scores = np.zeros(n_v)
             win_v = d * 25
             n_full = n_v // win_v
-            # full windows, batched
-            for b0 in range(0, n_full, self.max_batch):
-                b1 = min(n_full, b0 + self.max_batch)
+            # full windows, batched (at most ~400 frames per forward pass to bound memory)
+            step = max(1, min(self.max_batch, 400 // win_v))
+            for b0 in range(0, n_full, step):
+                b1 = min(n_full, b0 + step)
                 a = np.stack([feats[i * win_v * 4:(i + 1) * win_v * 4] for i in range(b0, b1)])
                 v = np.stack([faces[i * win_v:(i + 1) * win_v] for i in range(b0, b1)])
                 scores[b0 * win_v:b1 * win_v] = self._forward(a, v).reshape(-1)

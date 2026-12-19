@@ -79,7 +79,7 @@ def test_rules_director_basic_turns():
 
 def test_rules_director_backchannel_does_not_cut():
     n = 12 * FPS
-    probs = {"A": speech(n, [(0, 12)]), "B": speech(n, [(5, 5.4)])}  # B says "hı hı"
+    probs = {"A": speech(n, [(0, 12)]), "B": speech(n, [(5, 5.4)])}  # B says "mm-hm"
     avail = {c.id: np.ones(n, bool) for c in cams()}
     labels = direct(probs, cams(), avail, FPS, DirectorConfig(min_turn_sec=0.8))
     assert set(labels.tolist()) == {"CAM_A"}

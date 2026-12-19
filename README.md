@@ -18,41 +18,66 @@ cameras + audio ─► 1 sync (GCC-PHAT) ─► 2 face detection (YuNet) + track
 Requires Python 3.10+ and `ffmpeg` on the PATH (`brew install ffmpeg` on macOS).
 
 ```bash
-git clone <this repo> && cd asd-director
+git clone https://github.com/alperenuznr/asd-director && cd asd-director
 python -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev,app]"
-pytest -q            # 14 tests, ~5 s
+pip install -e ".[dev,ui]"
+pytest -q            # unit tests, ~5 s
 ```
 
 Model weights (Light-ASD, LR-ASD, YuNet; all MIT) are included in `weights/`, so the tool runs
 offline. On Apple Silicon the ASD model uses the GPU through PyTorch MPS automatically.
 
-## Quick start
+## The desk (interface)
 
 ```bash
-# 1. describe the session (cameras, people, director rules) — see configs/example_session.yaml
-# 2. analyse + export the edit, and render the program and the debug "director view"
+asd-director ui --sessions sessions/       # opens http://127.0.0.1:8765
+```
+
+A local editing desk in the browser. Every session folder (`sessions/<name>/session.yaml`) is a card;
+an unanalysed session shows the analysis steps live. In a session:
+
+- **Program + cameras**: the automatic cut plays with the master audio; every camera shows its face
+  boxes with the speaking probability (colour = person, solid = speaking); the red tally marks the camera on air.
+  `M` switches to the multiview grid.
+- **Timeline**: automatic cut, reference cut, and one lane per person with the speaking probability
+  and the true speech. Wheel to zoom, click to seek.
+- **Director**: evidence (faces, mics, both), rules or Viterbi, and every setting as a slider;
+  the cut is recomputed in about 0.1 s and compared with the reference cut.
+- **Metrics**: ASD average precision per person and a comparison of all directors.
+- **Export**: EDL, OpenTimelineIO and shot list for DaVinci Resolve / Premiere.
+
+Keys: `space` play/pause · `←/→` 1 s · `shift+←/→` 1 frame · `M` multiview · `1-4` panels.
+
+## Data: AMI Meeting Corpus
+
+The evaluation uses the AMI Meeting Corpus (CC BY 4.0): four-person meetings recorded with one
+close-up camera per person, room-view cameras and one headset microphone per person, all on a common
+timeline, with manual word timings (who speaks when).
+
+```bash
+# signals from https://groups.inf.ed.ac.uk/ami/download/ (close-ups, room views, individual headsets)
+# and the manual annotations ami_public_manual_1.6.2.zip
+python tools/ami_prepare.py --meeting IS1009b --signals amicorpus/ --annotations ami_manual/ \
+    --duration 780 --out sessions/IS1009b --room-views '{"C": ["D","B","A","C"]}'
+asd-director run sessions/IS1009b/session.yaml --out sessions/IS1009b/out
+python tools/ami_experiments.py sessions/        # ASD AP, directors vs the reference cut, sweeps
+```
+
+## Command line
+
+```bash
+# analyse + export the edit, and render the program and the debug "director view"
 asd-director run path/to/session.yaml --out path/to/output --render program,view
 
-# 3. change editing rules and re-cut in seconds (re-uses the cached analysis)
+# change editing rules and re-cut in seconds (re-uses the cached analysis)
 asd-director direct path/to/session.yaml --out path/to/output --method viterbi
 
-# 4. compare with the editor's own cut (EDL exported from Resolve) and/or speech labels
+# compare with an editor's cut (EDL exported from Resolve) and/or speech labels
 asd-director eval path/to/session.yaml --out path/to/output --ref editor_cut.edl --speech speech.csv
 ```
 
-### Demo interface
-
-```bash
-asd-director app path/to/session.yaml      # opens in the browser
-```
-
-Analyse a session, watch the director view and the automatic edit, and move the director
-sliders (minimum shot length, backchannel filter, rules vs. Viterbi) to re-cut instantly.
-The timeline compares the automatic cut with the editor's cut when a reference EDL is given.
-
-No studio footage at hand? `asd-director synth wide_two_people.mp4 --out demo/` builds a
-3-camera session (left half, right half, wide; with different start times) from one video.
+A session file lists the cameras (file, shot type, people from left to right), optional per-person
+microphones and the director settings; see `configs/example_session.yaml`.
 
 ### Outputs
 
@@ -91,5 +116,7 @@ About real time per camera: 20 s of 1280×720 video per camera is analysed in ~2
 - LR-ASD: Liao et al., *LR-ASD: Lightweight and Robust Network for Active Speaker Detection*, IJCV 2025 — MIT
 - YuNet face detector: OpenCV Zoo — MIT
 - Pipeline design follows the TalkNet / Light-ASD demos (Tao et al., ACM MM 2021)
+- AMI Meeting Corpus: Carletta et al., MLMI 2005 — CC BY 4.0
+- Interface fonts: Big Shoulders Display, Instrument Sans, JetBrains Mono — SIL OFL 1.1 (`asd_director/ui/static/fonts/`)
 
 See `third_party_licenses/`. This repository: MIT.

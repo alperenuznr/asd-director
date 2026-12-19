@@ -168,3 +168,33 @@ def asd_metrics(probs: Dict[str, np.ndarray], truth: Dict[str, np.ndarray], thre
     aps = [v["ap"] for v in res.values() if v["ap"] == v["ap"]]
     res["mean_ap"] = round(float(np.mean(aps)), 4) if aps else None
     return res
+
+
+def speaker_coverage(labels: Sequence, truth: Dict[str, np.ndarray], cameras) -> dict:
+    """Editor-independent check of a cut, over the frames where exactly one person speaks:
+
+    * ``speaker_visible``: the program camera shows the speaker (close-up, two-shot or wide);
+    * ``speaker_closeup``: the program camera is the speaker's own close-up.
+    """
+    people_of = {c.id: set(c.person_ids) for c in cameras}
+    closeup_of = {c.id: c.person_ids[0] for c in cameras if c.shot == "closeup" and len(c.person_ids) == 1}
+    names = list(truth)
+    if not names:
+        return {}
+    n = min(len(labels), *(len(truth[p]) for p in names))
+    stack = np.vstack([truth[p][:n] for p in names])
+    single = stack.sum(axis=0) == 1
+    frames = np.flatnonzero(single)
+    if len(frames) == 0:
+        return {"single_speaker_frames": 0}
+    who = np.array(names)[stack[:, frames].argmax(axis=0)]
+    vis = close = 0
+    for f, p in zip(frames, who):
+        cam = labels[f]
+        if cam is None:
+            continue
+        vis += p in people_of.get(cam, ())
+        close += closeup_of.get(cam) == p
+    return {"single_speaker_frames": int(len(frames)),
+            "speaker_visible": round(vis / len(frames), 4),
+            "speaker_closeup": round(close / len(frames), 4)}
