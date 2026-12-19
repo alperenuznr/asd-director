@@ -4,8 +4,10 @@
 """
 from __future__ import annotations
 
+import json
+import math
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 from fastapi import Body, FastAPI, HTTPException
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
@@ -15,12 +17,30 @@ from ..director.base import Shot
 from ..export import write_edl, write_otio, write_shots_csv
 from .data import Jobs, SessionData, discover
 
+
+def _finite(x: Any) -> Any:
+    """NaN/inf (e.g. the AP of a person who never speaks in a short excerpt) are not valid JSON: send null."""
+    if isinstance(x, float):
+        return x if math.isfinite(x) else None
+    if isinstance(x, dict):
+        return {k: _finite(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [_finite(v) for v in x]
+    if hasattr(x, "item") and getattr(x, "ndim", 1) == 0:   # numpy scalars
+        return _finite(x.item())
+    return x
+
+
+class SafeJSONResponse(JSONResponse):
+    def render(self, content: Any) -> bytes:
+        return json.dumps(_finite(content), ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode("utf-8")
+
 STATIC = Path(__file__).parent / "static"
 
 
 def create_app(sessions_root: str | Path) -> FastAPI:
     root = Path(sessions_root).resolve()
-    app = FastAPI(title="ASD-Director", docs_url=None, redoc_url=None)
+    app = FastAPI(title="ASD-Director", docs_url=None, redoc_url=None, default_response_class=SafeJSONResponse)
     state = {"sessions": discover(root)}
     jobs = Jobs()
 
