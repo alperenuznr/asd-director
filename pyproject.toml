@@ -16,12 +16,12 @@ dependencies = [
   "torch>=2.1",
   "python_speech_features>=0.6",
   "pyyaml>=6.0",
-  "opentimelineio>=0.17",
 ]
 
 [project.optional-dependencies]
 dev = ["pytest>=7"]
 ui = ["fastapi>=0.110", "uvicorn>=0.29"]
+otio = ["opentimelineio>=0.17"]   # only to read an editor's .otio as reference; .otio export needs nothing
 
 [project.scripts]
 asd-director = "asd_director.cli:main"

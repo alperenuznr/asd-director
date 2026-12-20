@@ -63,7 +63,11 @@ def load_reference_timeline(path: str | Path, cfg: SessionConfig, n_frames: int)
             for row in csv.DictReader(f):
                 put(row["camera"], int(round(float(row["start"]) * fps)), int(round(float(row["end"]) * fps)))
     elif suffix == ".otio":
-        import opentimelineio as otio
+        try:
+            import opentimelineio as otio
+        except ImportError as e:  # optional: pip install "asd-director[otio]"
+            raise ImportError("Reading an .otio reference needs the opentimelineio package "
+                              "(pip install opentimelineio), or export the editor's cut as an EDL instead.") from e
         tl = otio.adapters.read_from_file(str(path))
         for track in tl.video_tracks()[:1]:
             for clip in track.find_clips():

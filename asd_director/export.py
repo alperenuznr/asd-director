@@ -47,32 +47,50 @@ def write_edl(shots: List[Shot], cfg: SessionConfig, offsets: Dict[str, float], 
     return str(path)
 
 
+def _rt(value: float, fps: float) -> dict:
+    return {"OTIO_SCHEMA": "RationalTime.1", "rate": float(fps), "value": float(value)}
+
+
+def _tr(start: float, duration: float, fps: float) -> dict:
+    return {"OTIO_SCHEMA": "TimeRange.1", "duration": _rt(duration, fps), "start_time": _rt(start, fps)}
+
+
+def _clip(name: str, url: str, source_range: dict, available_range: dict | None) -> dict:
+    return {"OTIO_SCHEMA": "Clip.2", "metadata": {}, "name": name, "source_range": source_range,
+            "effects": [], "markers": [], "enabled": True, "color": None,
+            "media_references": {"DEFAULT_MEDIA": {
+                "OTIO_SCHEMA": "ExternalReference.1", "metadata": {}, "name": "",
+                "available_range": available_range, "available_image_bounds": None, "target_url": url}},
+            "active_media_reference_key": "DEFAULT_MEDIA"}
+
+
+def _track(name: str, kind: str, children: list) -> dict:
+    return {"OTIO_SCHEMA": "Track.1", "metadata": {}, "name": name, "source_range": None, "effects": [],
+            "markers": [], "enabled": True, "color": None, "children": children, "kind": kind}
+
+
 def write_otio(shots: List[Shot], cfg: SessionConfig, offsets: Dict[str, float], durations: Dict[str, float],
-               n_frames: int, path: str | Path) -> str | None:
-    try:
-        import opentimelineio as otio
-    except ImportError:  # optional dependency
-        return None
+               n_frames: int, path: str | Path) -> str:
+    """OpenTimelineIO timeline (otio_json), written directly as JSON: the opentimelineio package is not
+    needed (it has no prebuilt wheels for the newest Python versions). Same structure as OTIO 0.18 writes."""
     fps = cfg.fps
-    RT, TR = otio.opentime.RationalTime, otio.opentime.TimeRange
-    tl = otio.schema.Timeline(name=cfg.name, global_start_time=RT(RECORD_START * fps, fps))
-    video = otio.schema.Track(name="V1 asd-director", kind=otio.schema.TrackKind.Video)
+    video = []
     for sh in shots:
         cam = cfg.camera(sh.camera)
         src = cfg.path(cam.file)
-        ref = otio.schema.ExternalReference(
-            target_url=src.as_uri(), available_range=TR(RT(0, fps), RT(int(durations[cam.id] * fps), fps)))
         s_in = max(0, source_in_frames(sh, offsets[cam.id], fps))
-        video.append(otio.schema.Clip(name=f"{cam.id}", media_reference=ref,
-                                      source_range=TR(RT(s_in, fps), RT(sh.length, fps))))
-    audio = otio.schema.Track(name="A1 master", kind=otio.schema.TrackKind.Audio)
+        video.append(_clip(cam.id, src.as_uri(), _tr(s_in, sh.length, fps),
+                           _tr(0, int(durations[cam.id] * fps), fps)))
     master = cfg.path(cfg.master_audio)
-    audio.append(otio.schema.Clip(
-        name="master", media_reference=otio.schema.ExternalReference(target_url=master.as_uri()),
-        source_range=TR(RT(0, fps), RT(n_frames, fps))))
-    tl.tracks.append(video)
-    tl.tracks.append(audio)
-    otio.adapters.write_to_file(tl, str(path))
+    audio = [_clip("master", master.as_uri(), _tr(0, n_frames, fps), None)]
+    timeline = {
+        "OTIO_SCHEMA": "Timeline.1", "metadata": {}, "name": cfg.name,
+        "global_start_time": _rt(RECORD_START * fps, fps),
+        "tracks": {"OTIO_SCHEMA": "Stack.1", "metadata": {}, "name": "tracks", "source_range": None,
+                   "effects": [], "markers": [], "enabled": True, "color": None,
+                   "children": [_track("V1 asd-director", "Video", video), _track("A1 master", "Audio", audio)]},
+    }
+    Path(path).write_text(json.dumps(timeline, indent=4, ensure_ascii=False), encoding="utf-8")
     return str(path)
 
 
